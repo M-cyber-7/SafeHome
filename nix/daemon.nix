@@ -62,6 +62,10 @@ stdenv.mkDerivation {
     makeWrapper ${python312}/bin/python "$out/bin/netguard-init-token" \
       --set PYTHONPATH "$out/lib/netguard" \
       --add-flags '-s -P -m netguard.web.token'
+    makeWrapper ${python312}/bin/python "$out/bin/safehome-configure" \
+      --set PYTHONPATH "$out/lib/netguard" \
+      --prefix PATH : ${lib.makeBinPath [ iproute2 ]} \
+      --add-flags '-s -P -m netguard.local_setup'
     runHook postInstall
   '';
 

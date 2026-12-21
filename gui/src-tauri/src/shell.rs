@@ -1,5 +1,6 @@
 use crate::{
     client::DaemonClient,
+    local::{self, LocalSetup},
     sync::{self, Cache, Sink},
 };
 use netguard_client_core::{
@@ -236,6 +237,35 @@ async fn connect(
     token: Option<String>,
 ) -> Result<TokenStorage> {
     let url = validate_url(&daemon_url)?;
+    connect_to(app, &state, url, token).await
+}
+
+#[tauri::command]
+async fn connect_local(app: AppHandle, state: State<'_, AppState>) -> Result<TokenStorage> {
+    let token = tokio::task::spawn_blocking(local::read_installed_token)
+        .await
+        .map_err(|_| "Cannot read the local daemon token")??;
+    connect_to(app, &state, validate_url(DEFAULT_URL)?, Some(token)).await
+}
+
+#[tauri::command]
+fn local_setup_options(state: State<'_, AppState>) -> LocalSetup {
+    local::options(!state.path.exists())
+}
+
+#[tauri::command]
+async fn configure_local(interface: String, subnet: String, authorized: bool) -> Result<()> {
+    tokio::task::spawn_blocking(move || local::configure(&interface, &subnet, authorized))
+        .await
+        .map_err(|_| "Could not configure local monitoring")?
+}
+
+async fn connect_to(
+    app: AppHandle,
+    state: &AppState,
+    url: Url,
+    token: Option<String>,
+) -> Result<TokenStorage> {
     if let Some(ref token) = token {
         validate_token(token)?;
     }
@@ -421,6 +451,9 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             get_state,
             connect,
+            connect_local,
+            local_setup_options,
+            configure_local,
             disconnect,
             forget_token,
             device_detail,

@@ -1,0 +1,359 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SafeHome — LAN monitor</title>
+  <style nonce="__CSP_NONCE__">
+    :root{color-scheme:dark;--bg:#0f172a;--panel:#1e293b;--line:#36465e;--text:#f1f5f9;--muted:#aebdd0;--amber:#f59e0b;--green:#6ee7b7;--red:#fda4af;--blue:#93c5fd}
+    *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-size:14px;line-height:1.5}
+    button,input,select{font:inherit}button,input,select{border:1px solid var(--line);border-radius:8px;background:#101a2c;color:var(--text);min-height:38px;padding:7px 12px}
+    button{cursor:pointer;font-weight:600}button:hover:not(:disabled){border-color:var(--amber);background:#26354b}button:disabled{opacity:.45;cursor:default}
+    :focus-visible{outline:3px solid var(--amber);outline-offset:3px}.primary{background:var(--amber);color:#151b25;border-color:var(--amber)}
+    .primary:hover:not(:disabled){background:#fbbf24;color:#151b25}.subtle{background:transparent}.link{background:none;border:0;color:var(--text);padding:0;min-height:0;text-align:left;text-decoration:underline;text-decoration-color:#64748b;text-underline-offset:3px}
+    .link:hover:not(:disabled){color:var(--amber);background:none}.muted{color:var(--muted)}.mono{font-family:ui-monospace,Consolas,monospace;font-size:12px}.sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+    header{border-bottom:1px solid var(--line);background:#111c30}header .wrap{display:flex;align-items:center;justify-content:space-between;gap:16px;padding-block:17px}
+    .wrap{max-width:1540px;margin:auto;padding-inline:clamp(16px,3vw,42px)}.brand{display:flex;align-items:center;gap:12px;white-space:nowrap}.mark{display:grid;place-items:center;border:1px solid #92600d;background:#382a19;border-radius:11px;color:var(--amber);width:39px;height:39px;font-size:23px;font-weight:800}.brand h1{font-size:19px;line-height:1.2;margin:0;font-weight:700}.brand small{color:var(--muted)}
+    .auth{display:flex;align-items:end;gap:8px;flex-wrap:wrap}.auth label{display:grid;gap:3px;color:var(--muted);font-size:12px}.auth input{width:clamp(150px,22vw,245px)}.connection{font-size:12px;font-weight:600;color:var(--muted);white-space:nowrap}.connection.live{color:var(--green)}
+    main{padding-block:24px 42px}.banner{padding:10px 14px;background:#332819;border:1px solid #72521d;border-radius:9px;color:#fde1a1;margin-bottom:20px;display:flex;align-items:center;gap:10px}.banner[hidden]{display:none}
+    .heading{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:14px}.heading h2{font-size:24px;margin:0;letter-spacing:-.5px}.updated{color:var(--muted);font-size:12px}
+    .metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-bottom:22px}.metric{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px 18px;min-height:118px;display:flex;flex-direction:column;justify-content:space-between}.metric-label{color:var(--muted);font-weight:600}.metric-value{font-size:30px;font-weight:700;letter-spacing:-1px;line-height:1.15;font-variant-numeric:tabular-nums;margin-top:11px}.metric-value.gateway{font-size:23px;letter-spacing:0}.metric-detail{font-size:12px;color:var(--muted);overflow-wrap:anywhere}.good{color:var(--green)}.warn{color:var(--amber)}.bad{color:var(--red)}
+    .grid{display:grid;grid-template-columns:minmax(0,2.3fr) minmax(285px,1fr);gap:18px;align-items:start}.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden}.panel-head{padding:17px 18px 15px;border-bottom:1px solid var(--line)}.panel-head h2{font-size:18px;margin:0 0 4px;letter-spacing:-.25px}.panel-head p{margin:0;color:var(--muted);font-size:12px}
+    .filters{display:flex;gap:9px;flex-wrap:wrap;margin-top:13px}.filters label{display:flex;flex-direction:column;gap:3px;color:var(--muted);font-size:12px}.filters .search{flex:1;min-width:160px}.filters input{width:100%}.filters select{min-width:102px}
+    .table-scroll{overflow:auto;max-width:100%}table{border-collapse:collapse;width:100%;text-align:left}thead{background:#172338}th{font-size:12px;color:var(--muted);font-weight:600;white-space:nowrap}th,td{padding:11px 13px;border-bottom:1px solid #334155;vertical-align:middle}th:first-child,td:first-child{padding-left:18px}tbody tr:last-child td{border-bottom:0}tbody tr:hover{background:#243349}th button{border:0;min-height:0;background:transparent;color:inherit;font-size:12px;padding:0;text-align:left}th button:hover:not(:disabled){background:none;color:var(--amber)}td{overflow-wrap:anywhere}td .name{display:block;font-weight:600;max-width:230px}td .meta{display:block;color:var(--muted);font-size:11px;margin-top:2px}.status{white-space:nowrap}.badge{display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:650;border-radius:20px;padding:3px 8px;border:1px solid currentColor;white-space:nowrap}.online,.trusted,.low{color:var(--green)}.offline,.ignored,.unknown{color:#b2c1d3}.blocked_watch,.high,.critical{color:var(--red)}.medium,.random{color:#fcd58a}.info{color:var(--blue)}.pill-dot{width:6px;height:6px;border-radius:50%;background:currentColor}
+    .panel-footer{padding:12px 18px;border-top:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--muted)}.pager{display:flex;gap:7px}.pager button{font-size:12px;min-height:32px;padding:4px 10px}
+    .alerts-list{display:grid;gap:0}.alert{padding:15px 17px;border-bottom:1px solid var(--line);border-left:3px solid transparent}.alert:last-child{border-bottom:0}.alert.high,.alert.critical{border-left-color:#fb7185;color:var(--text)}.alert.medium{border-left-color:var(--amber);color:var(--text)}.alert-top{display:flex;align-items:center;justify-content:space-between;gap:8px}.alert time{color:var(--muted);font-size:11px;text-align:right}.alert h3{font-size:14px;margin:8px 0 4px;line-height:1.35;overflow-wrap:anywhere}.alert p{margin:0 0 8px;color:var(--muted);font-size:12px;overflow-wrap:anywhere}.alert-bottom{display:flex;gap:8px;justify-content:space-between;align-items:center}.alert-bottom button{font-size:11px;min-height:30px;padding:4px 8px}.empty{color:var(--muted);padding:28px 18px;text-align:center}
+    dialog{border:1px solid var(--line);background:var(--panel);color:var(--text);padding:0;border-radius:14px;width:min(620px,calc(100vw - 24px));max-height:calc(100dvh - 24px);margin:12px 12px 12px auto;overflow:auto}dialog::backdrop{background:#030712b8}.drawer-head{position:sticky;top:0;background:#1e293b;z-index:1;display:flex;justify-content:space-between;gap:12px;align-items:center;border-bottom:1px solid var(--line);padding:17px 20px}.drawer-head h2{font-size:20px;overflow-wrap:anywhere;margin:0}.drawer-body{padding:18px 20px 26px}.drawer-body h3{margin:22px 0 8px;font-size:15px}.drawer-body dl{display:grid;grid-template-columns:110px minmax(0,1fr);gap:8px 12px;margin:0}.drawer-body dt{color:var(--muted)}.drawer-body dd{margin:0;overflow-wrap:anywhere}.trust-form{display:flex;align-items:end;gap:8px;margin-top:18px;flex-wrap:wrap}.trust-form label{display:grid;gap:4px;flex:1;color:var(--muted)}
+    .drawer-body .table-scroll{border:1px solid var(--line);border-radius:8px}.inline-status{min-height:20px;color:var(--muted);font-size:12px;margin:8px 0 0}footer{color:var(--muted);font-size:12px;margin-top:22px}
+    @media(max-width:1000px){.grid{grid-template-columns:1fr}.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
+    @media(max-width:650px){header .wrap{align-items:flex-start;flex-direction:column}.auth{width:100%}.auth label{flex:1}.auth input{width:100%}.metric{padding:13px;min-height:100px}.metric-value{font-size:25px}.metric-value.gateway{font-size:19px}.metrics{gap:9px}.filters label{flex:1}.filters .search{flex-basis:100%}.table-scroll{min-width:0}th,td{padding:9px}th:first-child,td:first-child{padding-left:12px}.grid{gap:13px}.panel-head{padding:14px}.drawer-body{padding:15px}}
+    @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation:none!important;transition:none!important}}
+  </style>
+</head>
+<body>
+  <header>
+    <div class="wrap">
+      <div class="brand"><span class="mark" aria-hidden="true">S</span><div><h1>SafeHome</h1><small>Local network monitor</small></div></div>
+      <form id="auth" class="auth" autocomplete="off">
+        <label>Access token<input id="token" type="password" required maxlength="4096" autocomplete="off" spellcheck="false" placeholder="Bearer token"></label>
+        <button type="submit" class="primary">Connect</button>
+        <button id="disconnect" class="subtle" type="button" disabled>Disconnect</button>
+        <span id="connection" class="connection" role="status">Disconnected</span>
+      </form>
+    </div>
+  </header>
+  <main class="wrap">
+    <div id="banner" class="banner" role="status">Disconnected. Enter the configured web access token to view your network.</div>
+    <div class="heading"><h2>Network overview</h2><span class="updated" id="updated">Last updated: —</span></div>
+    <section class="metrics" aria-label="Network status">
+      <div class="metric"><span class="metric-label">Known devices</span><strong id="total" class="metric-value">—</strong><span id="baseline" class="metric-detail">Baseline unknown</span></div>
+      <div class="metric"><span class="metric-label">Online now</span><strong id="online" class="metric-value good">—</strong><span id="last-scan" class="metric-detail">No scan yet</span></div>
+      <div class="metric"><span class="metric-label">Unacknowledged alerts</span><strong id="unacked" class="metric-value warn">—</strong><span id="last-ports" class="metric-detail">Port scan: —</span></div>
+      <div class="metric"><span class="metric-label">Gateway integrity</span><strong id="gateway" class="metric-value gateway">Unknown</strong><span id="gateway-id" class="metric-detail">—</span></div>
+    </section>
+    <div class="grid">
+      <section class="panel" aria-labelledby="devices-heading">
+        <div class="panel-head">
+          <h2 id="devices-heading">Devices</h2><p>Known LAN identities and observed services.</p>
+          <form class="filters" id="filters">
+            <label class="search">Search<input id="search" type="search" maxlength="256" placeholder="Name, IP, MAC or vendor"></label>
+            <label>Presence<select id="presence"><option value="">All devices</option><option value="true">Online</option><option value="false">Offline</option></select></label>
+            <label>Trust<select id="trust-filter"><option value="">All trust</option><option value="trusted">Trusted</option><option value="unknown">Unknown</option><option value="ignored">Ignored</option><option value="blocked_watch">Blocked watch</option></select></label>
+          </form>
+        </div>
+        <div class="table-scroll">
+          <table><caption class="sr">Device table. Sorting applies to the displayed page.</caption><thead><tr>
+            <th scope="col" data-sort="label" aria-sort="none"><button type="button">Device ↕</button></th>
+            <th scope="col" data-sort="last_ip" aria-sort="none"><button type="button">IP address ↕</button></th>
+            <th scope="col" data-sort="online" aria-sort="none"><button type="button">Presence ↕</button></th>
+            <th scope="col" data-sort="trust" aria-sort="none"><button type="button">Trust ↕</button></th>
+            <th scope="col" data-sort="open_ports" aria-sort="none"><button type="button">Ports ↕</button></th>
+          </tr></thead><tbody id="devices"><tr><td colspan="5" class="empty">Connect to load devices.</td></tr></tbody></table>
+        </div>
+        <div class="panel-footer"><span id="page-label">No device data</span><div class="pager"><button id="previous" type="button" disabled>Previous</button><button id="next" type="button" disabled>Next</button></div></div>
+      </section>
+      <section class="panel" aria-labelledby="alerts-heading">
+        <div class="panel-head"><h2 id="alerts-heading">Recent alerts</h2><p>Latest security and network changes.</p></div>
+        <div id="alerts" class="alerts-list"><div class="empty">Connect to load alerts.</div></div>
+      </section>
+    </div>
+    <footer>Snapshots refresh automatically. The access token remains in memory only.</footer>
+  </main>
+  <dialog id="drawer" aria-labelledby="drawer-title">
+    <div class="drawer-head"><h2 id="drawer-title">Device details</h2><button id="close-drawer" type="button">Close</button></div>
+    <div class="drawer-body" id="drawer-content"></div>
+  </dialog>
+  <script nonce="__CSP_NONCE__">
+    "use strict";
+    const byId = id => document.getElementById(id);
+    const node = (tag, text, className) => {
+      const el = document.createElement(tag);
+      if (text !== undefined && text !== null) el.textContent = String(text);
+      if (className) el.className = className;
+      return el;
+    };
+    const set = (id, value) => { byId(id).textContent = value == null ? "—" : String(value); };
+    const formatDate = value => {
+      if (!value) return "—";
+      const date = new Date(value);
+      return Number.isNaN(date.getTime()) ? "—" : date.toLocaleString();
+    };
+    const trustLabels = {trusted:"Trusted", unknown:"Unknown", ignored:"Ignored", blocked_watch:"Blocked watch"};
+    const severities = new Set(["info","low","medium","high","critical"]);
+    const badge = (text, style) => {
+      const el = node("span", null, "badge " + style);
+      el.append(node("span", null, "pill-dot"), document.createTextNode(String(text)));
+      return el;
+    };
+    class AuthError extends Error {}
+    let session = null;
+    let deviceRows = [];
+    let selected = null;
+    let sortKey = "label", descending = false;
+    let filterTimer = null;
+    const drawer = byId("drawer");
+    function connection(online, message) {
+      set("connection", online ? "Live" : "Disconnected");
+      byId("connection").classList.toggle("live", online);
+      byId("banner").hidden = online;
+      set("banner", message || "Connection interrupted. Displayed data may be stale.");
+    }
+    async function request(s, path, options = {}) {
+      const headers = {Authorization:"Bearer " + s.token};
+      if (options.body !== undefined) headers["Content-Type"] = "application/json";
+      if (options.headers) Object.assign(headers, options.headers);
+      const response = await fetch(path, {
+        method:options.method || "GET", body:options.body, headers, signal:s.controller.signal,
+        cache:"no-store", credentials:"omit", redirect:"error"
+      });
+      if (response.status === 401) throw new AuthError("Authentication failed.");
+      if (!response.ok) throw new Error("Request failed (" + response.status + ").");
+      return response;
+    }
+    async function get(s, path) { return (await request(s,path)).json(); }
+    function resetSession(message) {
+      if (session) {session.controller.abort();session.token="";}
+      session = null;
+      byId("disconnect").disabled = true;
+      byId("previous").disabled = true;
+      byId("next").disabled = true;
+      connection(false, message);
+    }
+    function authFailure(s) {
+      if (session === s) resetSession("Authentication failed. Check the configured token and reconnect.");
+    }
+    function displayStatus(data) {
+      set("total",data.devices_total); set("online",data.devices_online); set("unacked",data.alerts_unacked);
+      set("baseline",data.baseline_complete ? "Baseline established" : "Learning baseline");
+      set("last-scan",data.scan_in_progress ? "Scan in progress" : "Last scan: " + formatDate(data.last_scan_at));
+      set("last-ports","Port scan: " + formatDate(data.last_port_scan_at));
+      const gateway = data.gateway || {};
+      const status = gateway.status;
+      set("gateway",status === "ok" ? "Verified" : status === "suspect" ? "Suspect" : "Unknown");
+      byId("gateway").className = "metric-value gateway " + (status === "ok" ? "good" : status === "suspect" ? "bad" : "warn");
+      set("gateway-id",[gateway.ip,gateway.mac].filter(Boolean).join(" · ") || "No pinned identity");
+    }
+    function sortingValue(item) {
+      if (sortKey === "label") return item.label || item.hostname || item.mac;
+      if (sortKey === "open_ports") return item.open_ports.length;
+      if (sortKey === "online") return Number(item.online);
+      return item[sortKey] || "";
+    }
+    function renderDevices(rows) {
+      deviceRows = rows;
+      const tbody = byId("devices");
+      const sorted = rows.slice().sort((a,b) => {
+        const x = sortingValue(a), y = sortingValue(b);
+        const result = typeof x === "number" && typeof y === "number" ? x-y :
+          String(x).localeCompare(String(y), undefined, {numeric:true,sensitivity:"base"});
+        return descending ? -result : result;
+      });
+      tbody.replaceChildren();
+      if (!sorted.length) {
+        const tr = node("tr"), td = node("td","No matching devices.","empty");
+        td.colSpan=5; tr.append(td); tbody.append(tr); return;
+      }
+      for (const item of sorted) {
+        const tr=node("tr"), identity=node("td"), name=node("button",item.label || item.hostname || item.mac,"link name");
+        name.type="button"; name.addEventListener("click",()=>showDevice(item.mac));
+        identity.append(name,node("span",item.mac,"meta mono"));
+        if(item.vendor) identity.append(node("span",item.vendor,"meta"));
+        if(item.is_randomized_mac) identity.append(badge("Randomized","random"));
+        const presence=node("td"); presence.append(badge(item.online?"Online":"Offline",item.online?"online":"offline"));
+        const trust=node("td"), key=Object.hasOwn(trustLabels,item.trust)?item.trust:"unknown";
+        trust.append(badge(trustLabels[key],key));
+        tr.append(identity,node("td",item.last_ip,"mono"),presence,trust,node("td",item.open_ports.length));
+        tbody.append(tr);
+      }
+    }
+    function renderAlerts(rows) {
+      const container=byId("alerts"); container.replaceChildren();
+      if(!rows.length){container.append(node("div","No alerts yet.","empty"));return;}
+      for(const item of rows){
+        const severity=severities.has(item.severity)?item.severity:"info";
+        const article=node("article",null,"alert "+severity);
+        const top=node("div",null,"alert-top"); top.append(badge(severity.toUpperCase(),severity),node("time",formatDate(item.created_at)));
+        const bottom=node("div",null,"alert-bottom");
+        bottom.append(node("span",item.device_mac||"Network","mono muted"));
+        if(item.acknowledged){bottom.append(node("span","Acknowledged","muted"));}
+        else {
+          const button=node("button","Acknowledge","subtle"); button.type="button";
+          button.addEventListener("click",()=>acknowledge(item.id,button)); bottom.append(button);
+        }
+        article.append(top,node("h3",item.title),node("p",item.message),bottom); container.append(article);
+      }
+    }
+    function query(s) {
+      const params=new URLSearchParams({limit:"50"});
+      const values={q:byId("search").value.trim(),online:byId("presence").value,trust:byId("trust-filter").value};
+      for(const [key,value] of Object.entries(values)) if(value) params.set(key,value);
+      if(s.cursor!==null) params.set("cursor",String(s.cursor));
+      return "/api/devices?"+params.toString();
+    }
+    async function refresh(s) {
+      if(session!==s)return;
+      if(s.busy){s.pending=true;return;}
+      s.busy=true;
+      const revision=s.revision;
+      try{
+        const [status,devices,alerts]=await Promise.all([get(s,"/api/status"),get(s,query(s)),get(s,"/api/alerts?limit=20")]);
+        if(session!==s || revision!==s.revision)return;
+        displayStatus(status); renderDevices(devices.items);renderAlerts(alerts.items);
+        s.next=devices.next_cursor;
+        set("page-label","Page "+(s.previous.length+1)+" · "+devices.items.length+" devices");
+        byId("next").disabled=s.next===null;
+        byId("previous").disabled=s.previous.length===0;
+        set("updated","Last updated: "+formatDate(new Date().toISOString()));
+        if(s.streamLive)connection(true);
+      }catch(error){
+        if(error instanceof AuthError)authFailure(s);
+        else if(session===s)connection(false,"Snapshot unavailable. Retrying; displayed data may be stale.");
+      }finally{
+        s.busy=false;
+        if(s.pending){s.pending=false;void refresh(s);}
+      }
+    }
+    function scheduleRefresh(s){if(session!==s||s.refreshTimer)return;s.refreshTimer=setTimeout(()=>{s.refreshTimer=null;void refresh(s);},250);}
+    function wait(s,ms){return new Promise(resolve=>{if(s.controller.signal.aborted){resolve();return;}
+      const timer=setTimeout(done,ms);s.controller.signal.addEventListener("abort",done,{once:true});
+      function done(){clearTimeout(timer);s.controller.signal.removeEventListener("abort",done);resolve();}
+    });}
+    function handleEvent(s,frame){
+      if(frame.startsWith(":"))return;
+      const line=frame.split("\n").find(value=>value.startsWith("id:"));
+      if(!line)return;
+      const id=line.slice(3).trim();
+      if(!/^[0-9]{1,19}$/.test(id))return;
+      // A gap or daemon restart requires the same full snapshot as a normal event.
+      s.lastId=id;
+      scheduleRefresh(s);
+    }
+    async function stream(s){
+      let delay=1000;
+      while(session===s&&!s.controller.signal.aborted){
+        let reader=null;
+        try{
+          const headers={Accept:"text/event-stream"};
+          if(s.lastId!==null)headers["Last-Event-ID"]=s.lastId;
+          const response=await request(s,"/api/events",{headers});
+          if(!response.body)throw new Error("No event stream");
+          s.streamLive=true;connection(true);scheduleRefresh(s);
+          reader=response.body.getReader();
+          const decoder=new TextDecoder();
+          let buffer="";
+          while(session===s){
+            const {value,done}=await reader.read();
+            if(done)break;
+            buffer+=decoder.decode(value,{stream:true});
+            if(buffer.length>1048576)throw new Error("Event frame too large");
+            let end;
+            while((end=buffer.indexOf("\n\n"))!==-1){
+              delay=1000;handleEvent(s,buffer.slice(0,end));buffer=buffer.slice(end+2);
+            }
+          }
+        }catch(error){
+          if(error instanceof AuthError){authFailure(s);return;}
+        }finally{if(reader)try{await reader.cancel();}catch{ /* stream already closed */ }}
+        if(session!==s)return;
+        s.streamLive=false;
+        connection(false,"Live stream interrupted. Retrying; displayed data may be stale.");
+        await wait(s,delay+Math.floor(Math.random()*250));delay=Math.min(30000,delay*2);
+      }
+    }
+    function resetPage(){if(!session)return;session.cursor=null;session.previous=[];session.next=null;session.revision++;void refresh(session);}
+    byId("auth").addEventListener("submit",event=>{
+      event.preventDefault();
+      const token=byId("token").value; if(!token.trim())return;
+      if(session){session.controller.abort();session.token="";}
+      const s={token,controller:new AbortController(),lastId:null,cursor:null,previous:[],next:null,revision:0,busy:false,pending:false,refreshTimer:null,streamLive:false};
+      session=s;byId("token").value="";byId("disconnect").disabled=false;
+      connection(false,"Connecting to the local monitor…");
+      void refresh(s);void stream(s);
+    });
+    byId("disconnect").addEventListener("click",()=>resetSession("Disconnected. Displayed data may be stale."));
+    byId("filters").addEventListener("submit",event=>{event.preventDefault();resetPage();});
+    byId("search").addEventListener("input",()=>{clearTimeout(filterTimer);filterTimer=setTimeout(resetPage,250);});
+    byId("presence").addEventListener("change",resetPage);byId("trust-filter").addEventListener("change",resetPage);
+    for(const th of document.querySelectorAll("th[data-sort]")){
+      th.querySelector("button").addEventListener("click",()=>{
+        if(sortKey===th.dataset.sort)descending=!descending;else{sortKey=th.dataset.sort;descending=false;}
+        for(const other of document.querySelectorAll("th[data-sort]"))other.setAttribute("aria-sort",other===th?(descending?"descending":"ascending"):"none");
+        renderDevices(deviceRows);
+      });
+    }
+    byId("next").addEventListener("click",()=>{
+      const s=session;if(!s||s.next===null)return;s.previous.push(s.cursor);s.cursor=s.next;s.revision++;void refresh(s);
+    });
+    byId("previous").addEventListener("click",()=>{
+      const s=session;if(!s||!s.previous.length)return;s.cursor=s.previous.pop();s.revision++;void refresh(s);
+    });
+    async function acknowledge(id,button){
+      const s=session;if(!s)return;button.disabled=true;
+      try{await request(s,"/api/alerts/"+encodeURIComponent(id)+"/ack",{method:"POST"});await refresh(s);}
+      catch(error){if(error instanceof AuthError)authFailure(s);else{button.textContent="Retry acknowledge";button.disabled=false;}}
+    }
+    function detailTable(title,columns,rows){
+      const wrapper=node("div"), heading=node("h3",title);wrapper.append(heading);
+      if(!rows.length){wrapper.append(node("p","No records.","muted"));return wrapper;}
+      const scroll=node("div",null,"table-scroll"), table=node("table"), head=node("thead"), header=node("tr"), body=node("tbody");
+      for(const label of columns){const th=node("th",label);th.scope="col";header.append(th);}
+      head.append(header);
+      for(const row of rows){const tr=node("tr");for(const cell of row)tr.append(node("td",cell??"—"));body.append(tr);}
+      table.append(head,body);scroll.append(table);wrapper.append(scroll);return wrapper;
+    }
+    async function showDevice(mac){
+      const s=session;if(!s)return;selected=mac;
+      set("drawer-title","Device details");const content=byId("drawer-content");
+      content.replaceChildren(node("p","Loading device…","muted"));if(!drawer.open)drawer.showModal();
+      try{
+        const item=await get(s,"/api/devices/"+encodeURIComponent(mac));
+        if(session!==s||selected!==mac||!drawer.open)return;
+        set("drawer-title",item.label||item.hostname||item.mac);content.replaceChildren();
+        const details=node("dl");
+        for(const [label,value] of Object.entries({"MAC":item.mac,"IP":item.last_ip,"Hostname":item.hostname,"Vendor":item.vendor,"Device hint":item.device_type_hint,"First seen":formatDate(item.first_seen),"Last seen":formatDate(item.last_seen),"Presence":item.online?"Online":"Offline","Randomized MAC":item.is_randomized_mac?"Yes":"No"}))
+          details.append(node("dt",label),node("dd",value??"—"));
+        content.append(details);
+        const trustForm=node("form",null,"trust-form"), label=node("label","Trust status"), select=node("select");
+        for(const [key,value] of Object.entries(trustLabels)){const option=node("option",value);option.value=key;select.append(option);}
+        select.value=item.trust;label.append(select);
+        const save=node("button","Save trust","primary");save.type="submit";
+        const note=node("p",null,"inline-status");note.setAttribute("role","status");
+        trustForm.append(label,save);content.append(trustForm,note);
+        trustForm.addEventListener("submit",async event=>{
+          event.preventDefault();save.disabled=true;
+          try{await request(s,"/api/devices/"+encodeURIComponent(mac)+"/trust",{method:"POST",body:JSON.stringify({trust:select.value})});note.textContent="Trust updated.";await refresh(s);}
+          catch(error){if(error instanceof AuthError)authFailure(s);note.textContent="Could not update trust.";}finally{save.disabled=false;}
+        });
+        content.append(
+          detailTable("Observed ports",["Port","State","Service","Severity"],item.ports.map(p=>[p.port+"/"+p.proto,p.state,p.service_hint,p.severity])),
+          detailTable("IP history",["IP","First seen","Last seen"],item.ip_history.map(p=>[p.ip,formatDate(p.first_seen),formatDate(p.last_seen)])),
+          detailTable("Recent alerts",["Severity","Alert","Time"],item.recent_alerts.map(a=>[a.severity,a.title,formatDate(a.created_at)]))
+        );
+      }catch(error){if(error instanceof AuthError)authFailure(s);else if(selected===mac)content.replaceChildren(node("p","Device details unavailable.","muted"));}
+    }
+    byId("close-drawer").addEventListener("click",()=>drawer.close());
+    drawer.addEventListener("close",()=>{selected=null;});
+    setInterval(()=>{if(session)void refresh(session);},30000);
+  </script>
+</body>
+</html>

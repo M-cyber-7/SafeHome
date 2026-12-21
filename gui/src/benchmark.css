@@ -1,0 +1,2 @@
+.benchmark-controls { position: relative; padding: 10px 14px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; background: #29364a; border-bottom: 1px solid #64748b; font-size: .8rem; }
+.benchmark-controls output { flex: 1 1 260px; color: #dbeafe; }

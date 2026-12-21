@@ -1,0 +1,44 @@
+network:
+  interface: auto            # or "eth0"
+  subnet: auto               # or "192.168.1.0/24"
+  gateway_ip: auto
+scan:
+  arp_interval_seconds: 120  # min 30
+  arp_rounds: 3              # retries per scan to cut false "offline"
+  arp_timeout_seconds: 2
+  offline_after_missed_scans: 3
+  port_scan_interval_minutes: 60   # min 5
+  port_scan_concurrency: 100
+  port_connect_timeout_seconds: 1.0
+  max_probes_per_second: 200
+  backend: auto              # auto | scapy | arp_table | nmap | demo
+ports:
+  profile: risky             # risky | extended | custom
+  custom: []
+alerts:
+  baseline_learning_minutes: 10   # first run: record everything, alert on nothing
+  min_severity: low
+  cooldown_minutes: 60
+  quiet_hours: {enabled: false, start: "23:00", end: "07:00", min_severity: high}
+  notify_on_device_offline: trusted_only   # none | trusted_only | all
+  randomized_mac_new_device_severity: low
+  gateway_multi_ip_exceptions: []          # MACs allowed to claim several IPs (APs, mesh nodes)
+  channels:
+    console: {enabled: true}
+    telegram: {enabled: false, bot_token: "${TELEGRAM_BOT_TOKEN}", chat_id: "${TELEGRAM_CHAT_ID}"}
+    discord:  {enabled: false, webhook_url: "${DISCORD_WEBHOOK_URL}"}
+fingerprint:
+  reverse_dns: true
+  mdns: false
+  netbios: false
+  dns_timeout_seconds: 1.0
+database: {path: auto}
+retention: {alerts_days: 90, ip_history_days: 180, scans_days: 30}
+logging: {level: INFO, file: auto, max_bytes: 5000000, backups: 3}
+web:
+  enabled: false
+  host: 127.0.0.1            # non-loopback REQUIRES auth_token
+  port: 8080
+  auth_token: "${NETGUARD_WEB_TOKEN}"
+  enable_docs: false
+safety: {i_own_this_network: false, max_hosts: 1024}

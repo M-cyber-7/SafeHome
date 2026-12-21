@@ -1,0 +1,69 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "netguard-lan"
+version = "0.1.0"
+description = "Defensive monitoring for a local IPv4 network"
+readme = "README.md"
+requires-python = ">=3.11"
+license = "GPL-2.0-or-later"
+dependencies = [
+    "anyio==4.16.0",
+    "certifi==2026.11.20",
+    "httpx==0.28.1",
+    "idna==3.22",
+    "pydantic==2.12.5",
+    "Pygments==2.21.0",
+    "PyYAML==6.0.3",
+    "rich==14.2.0",
+    "scapy==2.8.0",
+    "typer==0.29.5",
+]
+
+[project.optional-dependencies]
+web = ["fastapi==0.168.3", "starlette==1.11.2", "uvicorn==0.38.0"]
+mdns = ["zeroconf==0.154.1"]
+dev = [
+    "mypy==1.18.2",
+    "pytest==9.0.3",
+    "pytest-asyncio==1.5.0",
+    "pytest-cov==7.0.0",
+    "ruff==0.14.6",
+    "types-PyYAML==6.0.12.20250915",
+]
+
+[project.scripts]
+netguard = "netguard.cli:app"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+namespaces = false
+
+[tool.setuptools.package-data]
+netguard = ["data/*", "web/templates/*"]
+
+[tool.ruff]
+target-version = "py311"
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "I"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["netguard", "conftest"]
+
+[tool.mypy]
+python_version = "3.11"
+strict = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+addopts = "--cov=netguard --cov-report=term-missing --cov-fail-under=90"
+
+[tool.coverage.run]
+# Keep the same application-only scope when invoking pytest with bare --cov.
+source = ["netguard"]

@@ -1,0 +1,24 @@
+name: Public repository hygiene
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  hygiene:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Reject tracked local environments, private docs and runtime data
+        shell: bash
+        run: |
+          set -eu
+          forbidden=$(git ls-files | grep -E '(^|/)(\.venv[^/]*|node_modules|target|release|\.mypy_cache|\.pytest_cache|\.ruff_cache)(/|$)|(^|/)(README\.ar\.private\.md|config\.yaml|\.env(\..*)?|[^/]+\.(db|sqlite[0-9]*|key|pem|p12|pfx|env|log))$' || true)
+          if [ -n "$forbidden" ]; then
+            printf 'Do not publish these tracked local files:\n%s\n' "$forbidden"
+            exit 1
+          fi
+      - name: Verify licensing files
+        run: |
+          test -s LICENSE
+          test -s LICENSE-GPL-2.0
+          test -s LICENSE-MIT
+          test -s LICENSES.md

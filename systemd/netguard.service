@@ -1,0 +1,48 @@
+[Unit]
+Description=Netguard LAN discovery and monitoring
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+User=netguard
+Group=netguard
+WorkingDirectory=/var/lib/netguard
+StateDirectory=netguard
+StateDirectoryMode=0700
+ConfigurationDirectory=netguard
+ConfigurationDirectoryMode=0700
+EnvironmentFile=/etc/netguard/netguard.env
+Environment=PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
+ExecStart=/opt/netguard/venv/bin/netguard --config /etc/netguard/config.yaml run
+Restart=on-failure
+RestartSec=10s
+TimeoutStopSec=30s
+UMask=0077
+
+AmbientCapabilities=CAP_NET_RAW
+CapabilityBoundingSet=CAP_NET_RAW
+NoNewPrivileges=yes
+ProtectSystem=strict
+ReadOnlyPaths=/etc/netguard
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+ProtectKernelLogs=yes
+# Linux iproute2 validates interfaces and routes through rtnetlink.
+# AF_NETLINK is required even with an explicitly configured subnet.
+RestrictAddressFamilies=AF_INET AF_INET6 AF_PACKET AF_UNIX AF_NETLINK
+RestrictNamespaces=yes
+RestrictSUIDSGID=yes
+RestrictRealtime=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallErrorNumber=EPERM
+
+[Install]
+WantedBy=multi-user.target

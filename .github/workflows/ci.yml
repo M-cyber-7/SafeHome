@@ -1,0 +1,122 @@
+name: Quality gates
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  test:
+    name: Python / ${{ matrix.python }}
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python: ["3.11", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+          cache: pip
+      - run: python -m pip install -r requirements-dev.txt -e ".[dev,web]"
+      - run: python -m pip check
+      - run: netguard --help && python main.py --help
+      - run: ruff check .
+      - run: ruff format --check .
+      - run: mypy --strict src/netguard
+      - run: pytest
+      - name: Audit Python environment
+        run: |
+          python -m pip freeze --exclude-editable > "$RUNNER_TEMP/safehome-installed.txt"
+          python -m venv "$RUNNER_TEMP/safehome-audit-tool"
+          "$RUNNER_TEMP/safehome-audit-tool/bin/python" -m pip install pip-audit
+          "$RUNNER_TEMP/safehome-audit-tool/bin/python" -m pip_audit --strict --no-deps --disable-pip -r "$RUNNER_TEMP/safehome-installed.txt"
+      - name: Build Python wheel
+        if: matrix.python == '3.12'
+        run: python -m pip wheel --no-deps --wheel-dir dist .
+      - uses: actions/upload-artifact@v4
+        if: matrix.python == '3.12'
+        with:
+          name: netguard-python-wheel
+          path: dist/*.whl
+          if-no-files-found: error
+
+  frontend:
+    name: Svelte frontend
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: gui
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: Require reviewed npm lockfile
+        run: |
+          if [ ! -f package-lock.json ]; then
+            echo "::error::Missing gui/package-lock.json. Generate it with npm install --package-lock-only, review and commit it."
+            exit 1
+          fi
+      - run: npm ci
+      - run: npm run check
+      - run: npm test
+      - run: npm audit --omit=dev
+      - run: npm audit
+      - run: node benchmarks/offline-check.mjs
+      - run: npm run build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: netguard-renderer
+          path: gui/dist
+          if-no-files-found: error
+
+  rust-core:
+    name: Rust protocol core
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: gui/core
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup update stable && rustup default stable
+      - run: rustup component add rustfmt clippy
+      - run: cargo fmt --check
+      - run: cargo clippy --locked --all-targets -- -D warnings
+      - run: cargo test --locked
+      - run: cargo install cargo-audit --locked
+      - run: cargo audit
+
+  rust-desktop:
+    name: Rust desktop
+    needs: frontend
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: gui/src-tauri
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: netguard-renderer
+          path: gui/dist
+      - name: Install Tauri build prerequisites
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends build-essential pkg-config libwebkit2gtk-4.1-dev libayatana-appindicator3-dev libxdo-dev libssl-dev librsvg2-dev libdbus-1-dev
+      - run: rustup update stable && rustup default stable
+      - run: rustup component add rustfmt clippy
+      - run: cargo fmt --check
+      - name: Require reviewed Cargo lockfile
+        run: |
+          if [ ! -f Cargo.lock ]; then
+            echo "::error::Missing gui/src-tauri/Cargo.lock. Generate it with cargo generate-lockfile, review and commit it."
+            exit 1
+          fi
+      - run: cargo clippy --locked --all-targets -- -D warnings
+      - run: cargo test --locked
+      - run: cargo install cargo-audit --locked
+      - run: cargo audit
+      - run: cargo build --locked --release --features tauri/custom-protocol
+      - uses: actions/upload-artifact@v4
+        with:
+          name: safehome-linux
+          path: gui/src-tauri/target/release/safehome
+          if-no-files-found: error

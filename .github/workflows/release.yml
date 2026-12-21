@@ -1,0 +1,112 @@
+name: Build SafeHome desktop releases
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+
+jobs:
+  source:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify clean public source tree
+        shell: bash
+        run: |
+          set -eu
+          forbidden=$(git ls-files | grep -E '(^|/)(\.venv[^/]*|node_modules|target|release|\.mypy_cache|\.pytest_cache|\.ruff_cache)(/|$)|(^|/)(README\.ar\.private\.md|config\.yaml|\.env(\..*)?|[^/]+\.(db|sqlite[0-9]*|key|pem|p12|pfx|env|log))$' || true)
+          if [ -n "$forbidden" ]; then
+            printf 'Refusing to package tracked local files:\n%s\n' "$forbidden"
+            exit 1
+          fi
+          mkdir -p release
+          git archive --format=tar.gz --prefix=SafeHome/ --output=release/SafeHome-source.tar.gz HEAD
+          printf '%s\n' "$GITHUB_SHA" > release/SOURCE-COMMIT.txt
+          (cd release && sha256sum SafeHome-source.tar.gz > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SafeHome-corresponding-project-source
+          path: release/
+          if-no-files-found: error
+  desktop:
+    needs: source
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: windows-2022
+            platform: windows-x64
+          - runner: ubuntu-24.04
+            platform: linux-x64
+          - runner: macos-15
+            platform: macos-arm64
+          - runner: macos-15-intel
+            platform: macos-x64
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: gui/package-lock.json
+      - name: Install Linux Tauri prerequisites
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends build-essential pkg-config libwebkit2gtk-4.1-dev libayatana-appindicator3-dev libxdo-dev libssl-dev librsvg2-dev libdbus-1-dev
+      - name: Select native Rust toolchain
+        run: rustup default stable
+      - name: Build and test renderer
+        working-directory: gui
+        run: |
+          npm ci
+          npm run check
+          npm test
+          npm run build
+      - name: Test and build native desktop
+        working-directory: gui/src-tauri
+        run: |
+          cargo test --locked
+          cargo build --locked --release --features tauri/custom-protocol
+      - name: Stage Windows release
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force release/windows-x64 | Out-Null
+          Copy-Item gui/src-tauri/target/release/safehome.exe release/windows-x64/SafeHome.exe
+          $version = (Get-Content gui/src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).version
+          Copy-Item gui/src-tauri/target/release/safehome.exe "release/windows-x64/SafeHome-$version-windows-x64.exe"
+          Copy-Item docs/release.md release/release.md
+          Copy-Item LICENSE,LICENSE-GPL-2.0,LICENSE-MIT,LICENSES.md,LICENSE-THIRD-PARTY-RENDERER release/
+          $sums = Get-ChildItem release/windows-x64/*.exe | ForEach-Object { "{0}  windows-x64/{1}" -f (Get-FileHash -LiteralPath $_.FullName).Hash.ToLowerInvariant(), $_.Name }
+          $sums | Set-Content release/SHA256SUMS -Encoding ascii
+      - name: Stage Unix release (preserve executable permissions)
+        if: runner.os != 'Windows'
+        shell: bash
+        env:
+          PLATFORM: ${{ matrix.platform }}
+        run: |
+          set -eu
+          mkdir -p "release/$PLATFORM"
+          cp gui/src-tauri/target/release/safehome "release/$PLATFORM/SafeHome"
+          chmod +x "release/$PLATFORM/SafeHome"
+          cp docs/release.md release/release.md
+          cp LICENSE LICENSE-GPL-2.0 LICENSE-MIT LICENSES.md LICENSE-THIRD-PARTY-RENDERER release/
+          (cd release && shasum -a 256 "$PLATFORM/SafeHome" > SHA256SUMS)
+          tar -czf "release/SafeHome-$PLATFORM.tar.gz" -C release "$PLATFORM" release.md LICENSE LICENSE-GPL-2.0 LICENSE-MIT LICENSES.md LICENSE-THIRD-PARTY-RENDERER SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        if: runner.os == 'Windows'
+        with:
+          name: SafeHome-windows-x64
+          path: |
+            release/windows-x64/*.exe
+            release/release.md
+            release/LICENSE*
+            release/SHA256SUMS
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: runner.os != 'Windows'
+        with:
+          name: SafeHome-${{ matrix.platform }}
+          path: release/SafeHome-${{ matrix.platform }}.tar.gz
+          if-no-files-found: error

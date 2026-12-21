@@ -1,0 +1,42 @@
+# TCP connect profiles. Extended includes all risky entries plus the additions below.
+risky:
+  - {port: 21, proto: tcp, service: "FTP", severity: medium, note: "Unencrypted file transfer"}
+  - {port: 22, proto: tcp, service: "SSH", severity: low, note: "Remote shell service"}
+  - {port: 23, proto: tcp, service: "Telnet", severity: high, note: "Unencrypted remote login"}
+  - {port: 25, proto: tcp, service: "SMTP", severity: medium, note: "Mail relay service"}
+  - {port: 53, proto: tcp, service: "DNS", severity: low, note: "DNS over TCP"}
+  - {port: 80, proto: tcp, service: "HTTP", severity: low, note: "Unencrypted web service"}
+  - {port: 110, proto: tcp, service: "POP3", severity: medium, note: "Unencrypted mail retrieval"}
+  - {port: 135, proto: tcp, service: "RPC", severity: medium, note: "Windows RPC endpoint mapper"}
+  - {port: 139, proto: tcp, service: "NetBIOS", severity: medium, note: "Legacy file sharing"}
+  - {port: 143, proto: tcp, service: "IMAP", severity: medium, note: "Unencrypted mail retrieval"}
+  - {port: 445, proto: tcp, service: "SMB", severity: high, note: "Remote file sharing"}
+  - {port: 554, proto: tcp, service: "RTSP", severity: medium, note: "Media and camera streaming"}
+  - {port: 1883, proto: tcp, service: "MQTT", severity: medium, note: "IoT messaging"}
+  - {port: 2323, proto: tcp, service: "Telnet-alt", severity: high, note: "Alternate Telnet service"}
+  - {port: 3306, proto: tcp, service: "MySQL", severity: high, note: "Database listener"}
+  - {port: 3389, proto: tcp, service: "RDP", severity: high, note: "Remote desktop"}
+  - {port: 5432, proto: tcp, service: "Postgres", severity: high, note: "Database listener"}
+  - {port: 5900, proto: tcp, service: "VNC", severity: high, note: "Remote desktop"}
+  - {port: 6379, proto: tcp, service: "Redis", severity: high, note: "Data store listener"}
+  - {port: 8080, proto: tcp, service: "HTTP-alt", severity: low, note: "Alternate web service"}
+  - {port: 8443, proto: tcp, service: "HTTPS-alt", severity: low, note: "Alternate TLS web service"}
+  - {port: 9100, proto: tcp, service: "JetDirect", severity: medium, note: "Direct printer access"}
+  - {port: 27017, proto: tcp, service: "MongoDB", severity: high, note: "Database listener"}
+  - {port: 37215, proto: tcp, service: "IoT-service-37215", severity: high, note: "Historically exposed embedded-device service"}
+  - {port: 52869, proto: tcp, service: "IoT-service-52869", severity: high, note: "Historically exposed embedded-device service"}
+extended:
+  - {port: 443, proto: tcp, service: "HTTPS", severity: info, note: "TLS web service"}
+  - {port: 465, proto: tcp, service: "SMTPS", severity: low, note: "TLS mail submission"}
+  - {port: 587, proto: tcp, service: "Submission", severity: low, note: "Mail submission"}
+  - {port: 631, proto: tcp, service: "IPP", severity: low, note: "Network printing"}
+  - {port: 993, proto: tcp, service: "IMAPS", severity: low, note: "TLS mail retrieval"}
+  - {port: 995, proto: tcp, service: "POP3S", severity: low, note: "TLS mail retrieval"}
+  - {port: 1433, proto: tcp, service: "MSSQL", severity: high, note: "Database listener"}
+  - {port: 2049, proto: tcp, service: "NFS", severity: high, note: "Network file sharing"}
+  - {port: 5000, proto: tcp, service: "HTTP-alt-5000", severity: low, note: "Common application listener"}
+  - {port: 8000, proto: tcp, service: "HTTP-alt-8000", severity: low, note: "Alternate web service"}
+  - {port: 8883, proto: tcp, service: "MQTTS", severity: low, note: "TLS IoT messaging"}
+  - {port: 8888, proto: tcp, service: "HTTP-alt-8888", severity: low, note: "Alternate web service"}
+  - {port: 9200, proto: tcp, service: "Elasticsearch", severity: high, note: "Search database listener"}
+  - {port: 11211, proto: tcp, service: "Memcached", severity: high, note: "Cache listener"}

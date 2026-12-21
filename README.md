@@ -299,7 +299,7 @@ in context. TLS ports alone do not guarantee secure configuration.
 ## Web dashboard
 
 Install the optional web dependencies (`.[web]`). Configure the existing
-fields (a long random ASCII bearer token in your private environment):
+fields (a random ASCII bearer token of at least 32 characters in your private environment):
 
 ```yaml
 web:
@@ -317,6 +317,9 @@ without scanning. Do not use both listeners on the same port.
 
 The offline HTML shell and health endpoint are public; REST and SSE require
 the bearer token. The client keeps the web token only in session memory.
+After five invalid credential attempts in a 60-second window, requests
+with credentials from that socket peer receive HTTP 429 with `Retry-After`
+until the window ends. Local clients share the loopback peer address.
 The API rejects different-origin browser mutations, limits request sizes
 and pages, uses a strict CSP and renders hostile network names as text.
 API docs are off by default. Standalone web mode refreshes stored snapshots
@@ -368,57 +371,80 @@ Generate the desktop icon formats from `gui/` with
 `npm run tauri -- icon src-tauri/icons/source.png`. The branded tray image is used when no alerts are pending, while
 the numeric badge remains for unacknowledged alerts.
 
-### Nix package manager (Linux)
+### Install on Linux with Nix and systemd
 
-The `flake.nix` exposes the native SafeHome desktop package on `x86_64-linux`
-and `aarch64-linux`, with its GTK/WebKit dependencies, launcher and icon.
-Enable the `nix-command` and `flakes` experimental features in Nix if they
-are not already enabled. From a clean checkout:
-
-```sh
-nix flake check --no-update-lock-file
-nix build .#safehome --no-update-lock-file
-nix run .                      # Run without installing
-nix profile install .#safehome # Install to your user profile (no sudo)
-safehome
-```
-
-The checked-in `flake.lock` pins Nixpkgs. CI checks the pin on Linux x64 and
-ARM64. Use `nix flake update nixpkgs` to refresh it deliberately, then review
-the lockfile change and rerun the checks. The Rust and npm dependencies use
-their existing lockfiles. Nix only sees
-tracked files in a Git flake; stage/commit reviewed project sources first.
-Do not use `path:.` to force inclusion of private or ignored files: Nix may
-copy them into its store. Once the flake and lock are pushed to the public
-repository, `nix profile install github:M-cyber-7/SafeHome#safehome` is also
-possible. The first build may take time to download and compile dependencies.
-
-The desktop still connects to the separate daemon. For a local daemon on a
-Nix-managed Linux machine, use the flake development shell and install the
-project's pinned Python dependencies in a private venv (requires network):
+Use a standard `x86_64` or `aarch64` Linux distribution with systemd, a
+system-wide Nix store, and the `nix-command` and `flakes` features enabled.
+The desktop session needs D-Bus and a working Secret Service keyring. From
+a clean, reviewed checkout, build as your desktop user and give only the
+installer administrative privileges:
 
 ```sh
-nix develop
-python -m venv .venv-local --copies
-. .venv-local/bin/activate
-python -m pip install -e '.[web]'
-netguard init --demo
-netguard doctor
+nix build .#linux-installation --no-update-lock-file --out-link result-safehome &&
+  sudo "$(readlink -f result-safehome)/bin/safehome-install"
 ```
 
-Follow the demo/web setup above, with a private bearer token and loopback
-listener. Real LAN monitoring requires the usual authorization and scanner
-permissions; neither the flake nor `nix profile install` elevates privileges
-or installs a daemon service. An existing remote daemon via SSH also works.
-The Nix package does not substitute potentially different Nixpkgs versions
-for the backend's pinned Python dependencies. NixOS or other Linux desktop
-sessions still need a working Secret Service keyring and D-Bus session.
+The installer registers the daemon and desktop closures in the system Nix
+profile `/nix/var/nix/profiles/safehome`, registers the desktop launcher
+and starts `netguard-web.service`. This service starts on boot, runs as
+`netguard` without raw socket privileges, and listens on `127.0.0.1:8080`.
+Check it with `systemctl status netguard-web.service`. Re-running the
+installer preserves existing settings and the generated token. Use the
+manual [systemd deployment](#systemd-deployment-linux) instructions for
+existing units installed outside Nix. The installer reports a conflict
+if an installation path is already in use.
 
-Nix is unavailable on the Windows development host; the first actual Linux
-build and lockfile generation must be verified on a connected Linux machine.
-The **Nix Linux desktop build** workflow runs the Nix build and checks the
-installed binary, icon and application launcher. A Nix lockfile is not
-fabricated here.
+On first start the service creates `/var/lib/netguard-credentials/api-token`
+with mode `0640`, owned by `netguard:netguard-admin`. Grant access explicitly
+to the desktop account you want to authorize:
+
+```sh
+sudo usermod -aG netguard-admin "$USER"
+```
+
+Sign out and back in to apply the group membership. Open SafeHome as your
+desktop user, select Settings, and connect to `http://127.0.0.1:8080`.
+Paste the token from the protected file into the token field. With clipboard
+history disabled, a Wayland session can use
+`wl-copy < /var/lib/netguard-credentials/api-token`. Clear the clipboard
+after use. SafeHome uses the OS keyring for the manually entered token.
+
+#### Enable LAN monitoring
+
+The initial dashboard can connect with an empty database. Before starting
+`netguard.service`, create the missing scanner configuration from the
+template, then edit it:
+
+```sh
+sudo test ! -e /etc/netguard/config.yaml && sudo install -m 0640 -o root -g netguard \
+  /nix/var/nix/profiles/safehome/share/netguard/config.example.yaml /etc/netguard/config.yaml
+sudoedit /etc/netguard/config.yaml
+```
+
+Set `network.interface` and `network.subnet` to the authorized, directly
+connected LAN. Set `safety.i_own_this_network: true` only after confirming
+your authorization. Keep `web.enabled: false` and `database.path: auto`.
+Then run `sudo systemctl enable --now netguard.service`. Verify both units
+with `systemctl status netguard.service netguard-web.service`.
+
+#### Verify the Nix installation
+
+On Linux run `nix flake check --no-update-lock-file` for builds and a
+scripted daemon demo. In a disposable desktop VM, test the installation
+above with the scanner disabled. Run `python3 nix/check-install.py` as
+the authorized desktop user after installation, after reinstalling, and
+after a reboot. It checks the launcher, the protected token file and the
+local authenticated API. Open SafeHome and confirm it connects through
+Settings to verify the full desktop path.
+
+`nix build .#netguard` builds the daemon alone, and `nix run .` launches the
+desktop alone. The flake uses the checked-in Nixpkgs, Cargo and npm locks.
+The daemon uses Python 3.12 and hash-verified PyPI wheels pinned to the
+versions in `requirements.txt` and the `web` extra. The remaining web
+dependencies, Click and OpenTelemetry API, are locked in
+`nix/python-wheels.json`. The optional `mdns` extra is omitted. Nix uses
+tracked source files from a Git checkout. Keep local credentials and
+configuration outside the checkout.
 
 On Windows, Explorer may cache an older icon for an existing executable.
 If `release/windows-x64/SafeHome.exe` still shows the previous artwork, launch
@@ -1014,15 +1040,13 @@ CI runs on Linux with Python 3.11 and 3.12. The Phase 0 coverage gate is 90%.
 
 ### Web API and dashboard assumptions (T7)
 
-- Install the optional web dependencies before using netguard web or
-  netguard run --web. Set web.auth_token to an ASCII bearer-token value
-  (for example, use the NETGUARD_WEB_TOKEN environment reference in the
-  example config). The default bind remains 127.0.0.1. A non-loopback bind
-  without a token is refused again at application creation. An empty token
-  on loopback exposes only the shell and health endpoint; every API request
-  fails closed with 401. The dashboard asks for the token and holds it only
-  in memory; it is never embedded in HTML, stored in browser storage or
-  appended to URLs. Prefer an SSH tunnel for a remote daemon.
+- Install the optional web dependencies before using `netguard web` or
+  `netguard run --web`. Set `web.auth_token` to an ASCII bearer token of at
+  least 32 characters, or pass the credential file path to `netguard web
+  --token-file`. The Nix service uses the file option. The default bind is
+  127.0.0.1 and the token is required at startup on every bind address.
+  The dashboard holds the token only in memory. Prefer an SSH tunnel for
+  a remote daemon.
 - All API requests use bearer auth and bounded request bodies (8192 actual
   bytes, including chunked bodies, with a 10-second assembly timeout).
   Mutations require a matching browser Origin when present and reject

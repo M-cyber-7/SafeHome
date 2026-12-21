@@ -1490,3 +1490,40 @@ Checks:
   Confirmed a new critical SafeHome toast in Windows notification history
   when DemoScanner changed the gateway MAC on scan six.
 Next: owner review of the unsigned candidate and clean source publication.
+
+## LNX1 — Standard Linux installation with Nix and systemd — 2026-12-21 (UTC)
+Status: blocked (native Linux acceptance check)
+Model/effort: Codex, local implementation and verification
+Done:
+- Added a Python 3.12 daemon package with SHA-256-locked wheels for both
+  Linux architectures, and a system installation package that reuses the
+  existing SafeHome desktop derivation and hardened systemd units.
+- Added an idempotent installer, generated service credentials, loopback
+  authenticated API, credential attempt throttling and specific missing
+  command/configuration diagnostics. Added offline tests and a Linux desktop
+  smoke check. Documented installation, group access and scanner setup.
+Decisions:
+- Keep the web service free of raw socket capabilities. Enable it by default
+  and require explicit authorized scope before the separate scanner starts.
+  Keep the local API token outside the Nix store in a mode-0640 file owned by
+  `netguard:netguard-admin`. Desktop connection uses manual entry in Phase 1.
+- Use PyPI wheels at the existing runtime pins. Lock the unpinned web
+  transitive dependencies Click and OpenTelemetry API, and omit optional mDNS.
+- Update the frozen API documentation for the required 32-character token and
+  HTTP 429 with Retry-After after five failed credential attempts per peer in a
+  60-second window. Keep endpoint payload shapes and the configuration schema.
+Checks:
+- Ruff lint and format passed. Strict mypy passed for Windows and the Linux
+  platform type-check target. Standard Windows pytest passed (140 passed,
+  4 skipped, 91.28% coverage). Windows pytest with all exact runtime pins
+  from the Nix wheel lock passed (141 passed, 3 skipped, 91.39% coverage).
+- npm test passed (8 tests). The Windows GNU linker lacked `libgcc` and
+  `libgcc_eh`. Retried with MSVC and both locked Cargo suites passed (7 core,
+  4 desktop).
+- Verified all 28 downloaded wheel hashes and dependency metadata for both
+  Linux architectures. Bash and Nix syntax checks passed.
+- `nix flake check` could not start because Nix is absent from the Windows
+  host. Checked WSL as a fallback and found it unavailable. Clean Linux
+  builds, systemd startup/reboot, and a native desktop connection remain
+  unverified.
+Next: Phase 1 owner review and acceptance check on a clean Linux system.

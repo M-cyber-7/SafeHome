@@ -1,5 +1,5 @@
 {
-  description = "SafeHome LAN security desktop client for Linux";
+  description = "SafeHome daemon, desktop client and systemd installer for Linux";
 
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
 
@@ -13,8 +13,10 @@
         let
           pkgs = pkgsFor system;
           safehome = pkgs.callPackage ./nix/desktop.nix { };
+          netguard = pkgs.callPackage ./nix/daemon.nix { };
+          linux-installation = pkgs.callPackage ./nix/installation.nix { inherit safehome netguard; };
         in {
-          inherit safehome;
+          inherit safehome netguard linux-installation;
           default = safehome;
         });
 
@@ -25,12 +27,19 @@
         };
       });
 
-      checks = eachSystem (system: {
-        desktop = self.packages.${system}.safehome;
-      });
+      checks = eachSystem (system:
+        let
+          pkgs = pkgsFor system;
+          inherit (self.packages.${system}) safehome netguard linux-installation;
+        in {
+          desktop = safehome;
+          installation = linux-installation;
+          daemon = pkgs.runCommand "netguard-package-check" { } ''
+            export HOME="$TMPDIR"
+            ${netguard}/bin/netguard demo --json > "$out"
+          '';
+        });
 
-      # The daemon has strict Python pins. Keep installation in a venv rather
-      # than silently changing the project's dependency/security policy.
       devShells = eachSystem (system:
         let pkgs = pkgsFor system;
         in {

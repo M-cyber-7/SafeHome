@@ -14,10 +14,13 @@
 ## Transport and access
 
 The daemon binds to 127.0.0.1:8080 by default. The two public resources are the offline
-HTML shell and a JSON health response `{"status":"ok"}`. Every `/api` request, including
-the stream, requires `Authorization: Bearer <token>`. Compare credentials in constant time.
-Reject non-loopback startup without a token. Mutations check the request Origin and
-Sec-Fetch-Site against the server origin. Native clients omit browser-only headers.
+HTML shell and a JSON health response `{"status":"ok"}`. Startup requires an ASCII bearer
+token of at least 32 characters. Every `/api` request, including the stream, requires
+`Authorization: Bearer <token>`. Compare credentials in constant time. After five failed
+credential attempts from a socket peer in a 60-second window, credential attempts from that
+peer receive 429 and `Retry-After` until the window ends. Forwarded peer headers are ignored.
+Mutations check the request Origin and Sec-Fetch-Site against the server origin. Native
+clients omit browser-only headers.
 Reject a conflicting origin or a cross-site request even with a valid token.
 
 Send JSON in UTF-8. Timestamps are ISO-8601 UTC strings. MAC addresses are six lowercase

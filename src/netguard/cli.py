@@ -48,6 +48,7 @@ from netguard.core.netinfo import resolve_network
 from netguard.core.notifier import create_notifier
 from netguard.core.scanner import DemoScanner
 from netguard.db.database import Database, Page, Row, database
+from netguard.web.token import read_token_file
 
 app = typer.Typer(no_args_is_help=True, add_completion=False, pretty_exceptions_enable=False)
 config_app = typer.Typer(help="Inspect effective configuration.")
@@ -878,6 +879,7 @@ def _web_server(cfg: Config, engine: Engine | None) -> _Server:
         port=cfg.web.port,
         log_config=None,
         access_log=False,
+        proxy_headers=False,
         timeout_graceful_shutdown=5,
     )
     return cast(_Server, uvicorn.Server(settings))
@@ -893,11 +895,32 @@ async def _serve_combined(engine: Engine, server: _Server) -> None:
 
 
 @app.command()
-def run(ctx: typer.Context, web_enabled: Annotated[bool, typer.Option("--web")] = False) -> None:
+def run(
+    ctx: typer.Context,
+    web_enabled: Annotated[bool, typer.Option("--web")] = False,
+    require_authorized_scope: Annotated[
+        bool, typer.Option(help="Require an explicit, authorized LAN scope for real scanning.")
+    ] = False,
+) -> None:
     """Run the daemon until SIGINT/SIGTERM."""
     cfg = _settings(ctx)
     options = _context(ctx)
     with _guard(cfg):
+        if (
+            require_authorized_scope
+            and cfg.scan.backend != "demo"
+            and (
+                cfg.network.interface == "auto"
+                or cfg.network.subnet == "auto"
+                or not cfg.safety.i_own_this_network
+            )
+        ):
+            raise _CommandError(
+                "set network.interface, network.subnet and safety.i_own_this_network "
+                "before starting LAN monitoring"
+            )
+        if require_authorized_scope and (web_enabled or cfg.web.enabled):
+            raise _CommandError("disable integrated web when using the separate dashboard service")
         engine = Engine(cfg, config_path=options.load_path, allow_public=options.allow_public)
         server = _web_server(cfg, engine) if web_enabled or cfg.web.enabled else None
         setup_logging(cfg.logging, cfg.secrets())
@@ -905,10 +928,23 @@ def run(ctx: typer.Context, web_enabled: Annotated[bool, typer.Option("--web")] 
 
 
 @app.command()
-def web(ctx: typer.Context) -> None:
+def web(
+    ctx: typer.Context,
+    token_file: Annotated[
+        Path | None, typer.Option(help="Read the API token from this file.")
+    ] = None,
+) -> None:
     """Launch the dashboard without discovery."""
     cfg = _settings(ctx)
     with _guard(cfg):
+        if token_file is not None:
+            if cfg.web.auth_token.get_secret_value():
+                raise _CommandError("remove web.auth_token when using --token-file")
+            cfg = cfg.model_copy(
+                update={
+                    "web": cfg.web.model_copy(update={"auth_token": read_token_file(token_file)})
+                }
+            )
         server = _web_server(cfg, None)
         setup_logging(cfg.logging, cfg.secrets())
         asyncio.run(server.serve())

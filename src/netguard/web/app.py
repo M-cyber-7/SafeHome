@@ -6,6 +6,7 @@ import json
 import logging
 import re
 import secrets
+import time
 import unicodedata
 from collections.abc import AsyncIterator
 from contextlib import AbstractContextManager
@@ -15,6 +16,7 @@ from functools import lru_cache
 from importlib.metadata import PackageNotFoundError, version
 from importlib.resources import files
 from ipaddress import ip_address
+from math import ceil
 from typing import TYPE_CHECKING, Annotated, Generic, Literal, TypeVar, cast
 from urllib.parse import urlsplit
 
@@ -43,6 +45,9 @@ _LOG = logging.getLogger(__name__)
 _MAX_BODY = 8192
 _MAX_ID = 2**63 - 1
 _HEARTBEAT = 15.0
+_AUTH_WINDOW = 60
+_AUTH_FAILURE_LIMIT = 5
+_AUTH_PEER_LIMIT = 1024
 _T = TypeVar("_T", bound=BaseModel)
 BoolQuery = Literal["true", "false"]
 _TEXT_FIELDS = frozenset(
@@ -204,7 +209,9 @@ def _check_binding(config: Config) -> bytes:
     token = config.web.auth_token.get_secret_value()
     if not ip_address(config.web.host).is_loopback and not token.strip():
         raise NetguardError("web token required for non-loopback bind")
-    if token and (len(token) > 4096 or not re.fullmatch(r"[A-Za-z0-9._~+/-]+=*", token)):
+    if len(token) < 32:
+        raise NetguardError("web bearer token must be at least 32 characters")
+    if len(token) > 4096 or not re.fullmatch(r"[A-Za-z0-9._~+/-]+=*", token):
         raise NetguardError("web bearer token must contain valid ASCII token characters")
     return token.encode("ascii")
 
@@ -291,6 +298,20 @@ class SecurityMiddleware:
         self.app = app
         self.token = token
         self.enable_docs = enable_docs
+        self.auth_window_end = 0.0
+        self.auth_failures: dict[str, int] = {}
+
+    def _auth_retry_after(self, peer: str) -> int:
+        now = time.monotonic()
+        if now >= self.auth_window_end:
+            self.auth_window_end = now + _AUTH_WINDOW
+            self.auth_failures.clear()
+        failures = self.auth_failures.get(peer, 0)
+        if failures >= _AUTH_FAILURE_LIMIT or (
+            not failures and len(self.auth_failures) >= _AUTH_PEER_LIMIT
+        ):
+            return ceil(self.auth_window_end - now)
+        return 0
 
     async def __call__(self, scope: "Scope", receive: "Receive", send: "Send") -> None:
         if scope["type"] != "http":
@@ -320,7 +341,7 @@ class SecurityMiddleware:
                 finished = True
             await send(message)
 
-        async def reject(status: int, detail: str) -> None:
+        async def reject(status: int, detail: str, *, retry_after: int = 0) -> None:
             payload = _json_bytes({"detail": detail})
             headers = [
                 (b"content-type", b"application/json"),
@@ -328,6 +349,8 @@ class SecurityMiddleware:
             ]
             if status == 401:
                 headers.append((b"www-authenticate", b"Bearer"))
+            if retry_after:
+                headers.append((b"retry-after", str(retry_after).encode("ascii")))
             await secured_send(
                 {"type": "http.response.start", "status": status, "headers": headers}
             )
@@ -339,9 +362,20 @@ class SecurityMiddleware:
             path = path[len(root) :] or "/"
         api = path == "/api" or path.startswith("/api/")
         docs = self.enable_docs and path.rstrip("/") in {"/docs", "/openapi.json"}
-        if (api or docs) and not _authorized(scope, self.token):
-            await reject(401, "authentication required")
-            return
+        if api or docs:
+            if not _headers(scope, b"authorization"):
+                await reject(401, "authentication required")
+                return
+            client = scope.get("client")
+            peer = client[0] if client else ""
+            retry_after = self._auth_retry_after(peer)
+            if retry_after:
+                await reject(429, "too many authentication failures", retry_after=retry_after)
+                return
+            if not _authorized(scope, self.token):
+                self.auth_failures[peer] = self.auth_failures.get(peer, 0) + 1
+                await reject(401, "authentication required")
+                return
         if (
             api
             and scope.get("method") not in {"GET", "HEAD", "OPTIONS"}

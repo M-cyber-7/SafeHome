@@ -326,6 +326,8 @@ def load_config(path: Path | None = None, *, allow_public: bool = False) -> Conf
             for item in exc.errors(include_input=False)
         ]
         raise ConfigError("\n".join(errors)) from None
+    except FileNotFoundError:
+        raise ConfigError(f"configuration file not found: {path}") from None
     except (OSError, UnicodeError, yaml.YAMLError, RecursionError) as exc:
         mark = getattr(exc, "problem_mark", None)
         where = f" at line {mark.line + 1}" if mark else ""

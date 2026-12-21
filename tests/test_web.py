@@ -8,6 +8,7 @@ from importlib.resources import files
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import IsolatedAsyncioTestCase, TestCase
+from unittest.mock import patch
 
 from pydantic import SecretStr
 
@@ -42,7 +43,7 @@ from netguard.web.app import (
     event_stream,
 )
 
-TOKEN = "api-test-secret"
+TOKEN = "api-test-secret-long-enough-for-api"
 MAC = "00:11:22:33:44:55"
 OTHER = "02:11:22:33:44:66"
 IP = "192.168.50.2"
@@ -134,7 +135,14 @@ class RepositoryTests(TestCase):
         invalid = cfg.model_copy(update={"web": cfg.web.model_copy(update={"host": "0.0.0.0"})})
         with self.assertRaises(NetguardError):
             _check_binding(invalid)
-        self.assertEqual(_check_binding(cfg), b"")
+        for value in ("", "a" * 31):
+            short = cfg.model_copy(
+                update={"web": cfg.web.model_copy(update={"auth_token": SecretStr(value)})}
+            )
+            with self.assertRaisesRegex(NetguardError, "at least 32 characters"):
+                _check_binding(short)
+        valid = Config(web=WebConfig(auth_token=SecretStr("a" * 32)))
+        self.assertEqual(_check_binding(valid), b"a" * 32)
         template = (
             files("netguard.web").joinpath("templates", "index.html").read_text(encoding="utf-8")
         )
@@ -291,6 +299,44 @@ class StreamTests(IsolatedAsyncioTestCase):
 
 
 class HTTPTests(IsolatedAsyncioTestCase):
+    async def test_failed_auth_is_throttled_by_peer_and_window(self) -> None:
+        import httpx
+
+        with TemporaryDirectory() as tmp:
+            cfg = config(Path(tmp) / "private" / "netguard.db")
+            app = create_app(cfg)
+            url = "http://127.0.0.1:8080"
+            with patch("netguard.web.app.time") as clock:
+                clock.monotonic.return_value = 100.0
+                async with (
+                    httpx.AsyncClient(
+                        transport=httpx.ASGITransport(app=app), base_url=url
+                    ) as client,
+                    httpx.AsyncClient(
+                        transport=httpx.ASGITransport(app=app, client=("127.0.0.2", 9999)),
+                        base_url=url,
+                    ) as other,
+                ):
+                    invalid = {"Authorization": "Bearer wrong-token"}
+                    for i in range(5):
+                        response = await client.get(
+                            "/api/status", headers=invalid | {"X-Forwarded-For": str(i)}
+                        )
+                        self.assertEqual(response.status_code, 401)
+                    headers = {"Authorization": f"Bearer {TOKEN}"}
+                    response = await client.get("/api/events", headers=headers)
+                    self.assertEqual(response.status_code, 429)
+                    self.assertEqual(response.headers["Retry-After"], "60")
+                    self.assertNotIn(TOKEN, response.text)
+                    self.assertEqual((await other.get("/api/status")).status_code, 401)
+                    self.assertEqual(
+                        (await other.get("/api/status", headers=headers)).status_code, 200
+                    )
+                    clock.monotonic.return_value = 160.0
+                    self.assertEqual(
+                        (await client.get("/api/status", headers=headers)).status_code, 200
+                    )
+
     async def test_rest_contract_auth_csp_and_errors(self) -> None:
         import httpx
 

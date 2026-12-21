@@ -202,9 +202,12 @@ class NetworkTests(TestCase):
             self.assertEqual(args[0], ["ip", "-j", "route"])
             self.assertNotIn("shell", kwargs)
             self.assertTrue(kwargs["check"])
-        for exc in (FileNotFoundError(), subprocess.TimeoutExpired("ip", 5)):
+        for exc, message in (
+            (FileNotFoundError(), "required command not found: ip"),
+            (subprocess.TimeoutExpired("ip", 5), "local network command failed"),
+        ):
             with patch.object(subprocess, "run", side_effect=exc):
-                with self.assertRaises(NetguardError):
+                with self.assertRaisesRegex(NetguardError, message):
                     netinfo.run_command(["ip"])
         with patch.object(netinfo, "run_command", return_value=b"not json"):
             with self.assertRaises(NetguardError):

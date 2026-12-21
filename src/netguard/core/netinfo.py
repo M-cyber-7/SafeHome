@@ -76,6 +76,8 @@ def run_command(args: list[str], *, timeout: float = 5.0) -> bytes:
             check=True,
             timeout=timeout,
         )
+    except FileNotFoundError:
+        raise NetguardError(f"required command not found: {args[0]}") from None
     except (OSError, subprocess.SubprocessError):
         raise NetguardError("local network command failed") from None
     if len(result.stdout) > _MAX_COMMAND_OUTPUT:

@@ -346,3 +346,51 @@ def test_web_commands_dispatch_without_real_socket(
     assert calls == [("factory", False), ("serve", False), ("factory", True), ("combined", True)]
     with database(path) as db:
         assert not db.list_scans().items
+
+
+def test_web_loads_token_file_for_server_and_redaction(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    cfg = tmp_path / "config.yaml"
+    cfg.write_text("{}\n", encoding="utf-8")
+    token_path = tmp_path / "api-token"
+    token = "local-token-with-at-least-32-characters"
+    token_path.write_text(f"{token}\n", encoding="ascii", newline="\n")
+    token_path.chmod(0o640)
+    used = []
+
+    class Server:
+        async def serve(self) -> None:
+            return None
+
+    def server(settings, engine):
+        used.append(settings.web.auth_token.get_secret_value())
+        return Server()
+
+    monkeypatch.setattr("netguard.cli._web_server", server)
+    monkeypatch.setattr(
+        "netguard.cli.setup_logging", lambda settings, secrets: used.extend(secrets)
+    )
+    result = _invoke(cfg, "web", "--token-file", str(token_path))
+    assert result.exit_code == 0, result.output
+    assert used == [token, token]
+    assert token not in result.output
+    missing = tmp_path / "missing-token"
+    result = _invoke(cfg, "web", "--token-file", str(missing))
+    assert result.exit_code == 1
+    assert f"API token file not found: {missing}" in result.output
+
+
+def test_service_scope_requires_explicit_authorization(tmp_path: Path) -> None:
+    path = tmp_path / "netguard.yaml"
+    path.write_text("network: {interface: eth0, subnet: 192.168.10.0/24}\n", encoding="utf-8")
+    result = _invoke(path, "run", "--require-authorized-scope")
+    assert result.exit_code == 1
+    assert "safety.i_own_this_network" in result.output
+
+
+def test_explicit_missing_configuration_names_path(tmp_path: Path) -> None:
+    path = tmp_path / "missing-netguard.yaml"
+    result = _invoke(path, "web")
+    assert result.exit_code == 1
+    assert f"configuration file not found: {path}" in result.output

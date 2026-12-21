@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=SafeHome
+Comment=Monitor your local network
+Exec=/usr/bin/safehome
+TryExec=/usr/bin/safehome
+Icon=safehome
+Categories=Network;System;
+Terminal=false

@@ -1,0 +1,8 @@
+#!/bin/sh
+set -eu
+if [ "$1" = remove ]; then
+    if [ -d /run/systemd/system ]; then
+        deb-systemd-invoke stop netguard-web.service netguard.service
+    fi
+    systemctl --no-reload disable netguard.service
+fi

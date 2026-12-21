@@ -1,0 +1,19 @@
+#!/bin/sh
+set -eu
+if [ "$1" = configure ]; then
+    /usr/libexec/safehome-provision /usr/share/safehome/web-default.yaml
+    if [ -z "${2:-}" ]; then
+        deb-systemd-helper enable netguard-web.service >/dev/null
+        if [ -d /run/systemd/system ]; then
+            systemctl daemon-reload
+            deb-systemd-invoke start netguard-web.service
+        fi
+    elif [ -d /run/systemd/system ]; then
+        systemctl daemon-reload
+        for unit in netguard-web.service netguard.service; do
+            if systemctl is-active --quiet "$unit"; then
+                deb-systemd-invoke restart "$unit"
+            fi
+        done
+    fi
+fi

@@ -1,0 +1,42 @@
+name: Build SafeHome Debian packages
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            arch: amd64
+          - runner: ubuntu-24.04-arm
+            arch: arm64
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build native Debian package
+        shell: bash
+        env:
+          DEB_ARCH: ${{ matrix.arch }}
+        run: |
+          set -euo pipefail
+          docker build --build-arg "BUILDER_UID=$(id -u)" -t safehome-debian-builder packaging/debian
+          docker run --rm --mount "type=bind,src=$PWD,dst=/work" safehome-debian-builder
+          shopt -s nullglob
+          packages=(release/debian/safehome_*_"$DEB_ARCH".deb)
+          test "${#packages[@]}" -eq 1
+          test "$(dpkg-deb --field "${packages[0]}" Architecture)" = "$DEB_ARCH"
+          dpkg-deb --contents "${packages[0]}" > release/debian/contents.txt
+          for component in usr/bin/safehome usr/bin/netguard usr/lib/systemd/system/netguard.service usr/lib/systemd/system/netguard-web.service; do
+            grep -Fq "./$component" release/debian/contents.txt
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: safehome-debian-${{ matrix.arch }}
+          path: release/debian/*.deb
+          if-no-files-found: error

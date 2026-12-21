@@ -32,9 +32,12 @@ def check() -> None:
     if len(token) < 32:
         raise SystemExit("The local API token is too short.")
 
-    launcher = Path("/usr/local/share/applications/com.safehome.netguard.desktop")
-    desktop = Path("/usr/local/bin/safehome")
-    if not launcher.is_file() or not os.access(desktop, os.X_OK):
+    installed = any(
+        (prefix / "share/applications/com.safehome.netguard.desktop").is_file()
+        and os.access(prefix / "bin/safehome", os.X_OK)
+        for prefix in (Path("/usr/local"), Path("/usr"))
+    )
+    if not installed:
         raise SystemExit("Desktop launcher or program is missing.")
 
     http = build_opener(ProxyHandler({}), NoRedirects())

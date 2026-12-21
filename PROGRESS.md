@@ -1527,3 +1527,38 @@ Checks:
   builds, systemd startup/reboot, and a native desktop connection remain
   unverified.
 Next: Phase 1 owner review and acceptance check on a clean Linux system.
+
+## LNX2 — Local desktop setup and Debian packaging — 2026-12-21 (UTC)
+Status: blocked (native package output and acceptance deferred)
+Model/effort: Codex, implementation and local verification
+Done:
+- Added a native Linux local connection action that reads the protected file
+  and saves the token to the keyring for the fixed loopback origin. Retained
+  the manually entered token and URL for remote connections.
+- Added first-run interface and CIDR selection with an unchecked authorization
+  control. The separate administrator-authenticated helper validates the
+  directly attached scope, preserves existing configuration, and enables the
+  scanner only after authorization. The desktop and web service stay unprivileged.
+- Added the native Debian build and a manual amd64/arm64 workflow. The package
+  stages the desktop, daemon, credential provisioning, helper and shared
+  systemd units. Updated README installation and verification steps.
+Decisions:
+- Use the distribution's polkit agent with a fixed system helper for initial
+  setup. The configuration writer accepts identical retries after a failed
+  service start, while other existing configurations require administrator review.
+- Build the desktop on Debian Bookworm and bundle the same pinned runtime
+  dependencies for system Python 3.11 through 3.14. The package preserves
+  state and credentials on removal. Native acceptance runs on isolated Linux.
+Checks:
+- Ruff lint and format passed, and mypy strict passed for both Windows and
+  the Linux target. Pytest passed on Windows (149 passed, 5 skipped, 90.64% coverage).
+- Svelte check, npm test (10 tests), Vite build and Cargo format passed. On
+  Windows MSVC, Rust core passed 7 tests and Tauri passed 5. The Linux-specific
+  Rust module and its tests also type-checked for x86_64 Linux.
+- Staged the Python wheel payload for all eight architecture/Python pairs,
+  verified 40 dependency hashes and inspected the native ELF architectures.
+  Shell syntax, generated systemd unit commands and Nix syntax passed.
+- `nix flake check` failed to launch because Nix is unavailable. Docker is
+  absent and WSL is unavailable, so the amd64/arm64 `.deb` files and Linux
+  desktop/systemd end-to-end behavior could not be built and tested on this host.
+Next: owner testing on Linux and native Debian package builds.

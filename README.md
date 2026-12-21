@@ -403,17 +403,26 @@ sudo usermod -aG netguard-admin "$USER"
 ```
 
 Sign out and back in to apply the group membership. Open SafeHome as your
-desktop user, select Settings, and connect to `http://127.0.0.1:8080`.
-Paste the token from the protected file into the token field. With clipboard
-history disabled, a Wayland session can use
-`wl-copy < /var/lib/netguard-credentials/api-token`. Clear the clipboard
-after use. SafeHome uses the OS keyring for the manually entered token.
+desktop user and select **Connect to local service** in Settings. The native
+client reads the protected token file, saves the token in the OS keyring,
+and connects to `http://127.0.0.1:8080`. The daemon URL and manual token field
+in Settings also support remote daemons, including connections over an SSH
+tunnel. Use **Forget saved token** to remove the saved credential.
 
 #### Enable LAN monitoring
 
-The initial dashboard can connect with an empty database. Before starting
-`netguard.service`, create the missing scanner configuration from the
-template, then edit it:
+The initial dashboard can connect with an empty database. On a fresh local
+installation, SafeHome opens **Set up local monitoring**. Choose the interface
+and enter an aligned, directly connected private IPv4 CIDR, such as
+`192.168.1.0/24`. Check the authorization box only if you are authorized to
+monitor that network. The action requires the distribution's `pkexec` and a
+polkit authentication agent. After administrator approval, the setup helper
+saves the scope and enables `netguard.service`. An existing configuration
+requires administrator review. You can open connection settings and connect
+to a remote daemon without authorizing local monitoring.
+
+For headless or manually installed systems, create the scanner configuration
+from the template if it is missing, then edit it:
 
 ```sh
 sudo test ! -e /etc/netguard/config.yaml && sudo install -m 0640 -o root -g netguard \
@@ -434,8 +443,10 @@ scripted daemon demo. In a disposable desktop VM, test the installation
 above with the scanner disabled. Run `python3 nix/check-install.py` as
 the authorized desktop user after installation, after reinstalling, and
 after a reboot. It checks the launcher, the protected token file and the
-local authenticated API. Open SafeHome and confirm it connects through
-Settings to verify the full desktop path.
+local authenticated API. Open SafeHome and confirm **Connect to local
+service** works. In an isolated LAN, confirm the setup screen initially has
+authorization unchecked, rejects an invalid scope, and starts the scanner
+after you select an authorized scope and approve the system prompt.
 
 `nix build .#netguard` builds the daemon alone, and `nix run .` launches the
 desktop alone. The flake uses the checked-in Nixpkgs, Cargo and npm locks.
@@ -445,6 +456,42 @@ dependencies, Click and OpenTelemetry API, are locked in
 `nix/python-wheels.json`. The optional `mdns` extra is omitted. Nix uses
 tracked source files from a Git checkout. Keep local credentials and
 configuration outside the checkout.
+
+### Install a Debian package
+
+The native `.deb` build targets Ubuntu 24.04/26.04 LTS and 64-bit Raspberry
+Pi OS Bookworm/Trixie on their applicable architectures. It packages the
+desktop, Python daemon, first-run helper and both systemd units. Ubuntu and
+Raspberry Pi OS provide the system Python used by the package, with locked
+daemon dependencies bundled for Python 3.11 through 3.14. Nix is optional for
+this installation method. [Ubuntu Python versions](https://ubuntu.com/developers/docs/reference/availability/python/) · [Raspberry Pi OS releases](https://www.raspberrypi.com/software/operating-systems/)
+
+Build on a native Linux host of the desired architecture with Docker, using
+the Bookworm builder as a normal user:
+
+```sh
+docker build --build-arg "BUILDER_UID=$(id -u)" -t safehome-debian-builder packaging/debian
+docker run --rm --mount "type=bind,src=$PWD,dst=/work" safehome-debian-builder
+```
+
+The build produces `release/debian/safehome_<version>_<arch>.deb`. The
+repository's manually triggered **Build SafeHome Debian packages** workflow
+builds `amd64` and `arm64` separately. Install the matching package with APT:
+
+```sh
+safehome_arch=$(dpkg --print-architecture)
+sudo apt install "./release/debian/safehome_0.1.0_${safehome_arch}.deb"
+sudo usermod -aG netguard-admin "$USER"
+```
+
+Sign out and back in, open SafeHome from the desktop menu, and follow the
+same local connection and setup steps above. The package automatically
+enables the loopback web service. The authorization screen enables the
+scanner. Upgrades preserve the token, configuration, database and service
+enablement. Package removal preserves the local token, settings and data.
+Run `python3 nix/check-install.py` to check the native installation as a
+member of `netguard-admin`. On Debian installations, `safehome` and its
+launcher are installed under `/usr`.
 
 On Windows, Explorer may cache an older icon for an existing executable.
 If `release/windows-x64/SafeHome.exe` still shows the previous artwork, launch

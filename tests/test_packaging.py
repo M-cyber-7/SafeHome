@@ -22,6 +22,26 @@ def _service(name: str) -> configparser.SectionProxy:
 
 
 class PackagingTests(unittest.TestCase):
+    def test_debian_native_wheels_match_daemon_pins_for_both_architectures(self) -> None:
+        daemon = json.loads((ROOT / "nix/python-wheels.json").read_text(encoding="utf-8"))
+        debian = json.loads(
+            (ROOT / "packaging/debian/native-wheels.json").read_text(encoding="utf-8")
+        )
+        self.assertEqual(
+            debian.keys(), {name for name, entry in daemon.items() if "wheels" in entry}
+        )
+        for name, entry in debian.items():
+            self.assertEqual(entry["version"], daemon[name]["version"])
+            self.assertEqual(entry["wheels"].keys(), {"3.11", "3.13", "3.14"})
+            for version, builds in entry["wheels"].items():
+                self.assertEqual(builds.keys(), {"x86_64-linux", "aarch64-linux"})
+                for platform, wheel in builds.items():
+                    abi = "cp" + version.replace(".", "")
+                    arch = platform.removesuffix("-linux")
+                    self.assertIn(f"-{abi}-{abi}-", wheel["url"])
+                    self.assertIn(f"_{arch}", wheel["url"])
+                    self.assertRegex(wheel["sha256"], "^[a-f0-9]{64}$")
+
     def test_nix_ci_builds_both_architectures_with_the_committed_lock(self) -> None:
         attributes = (ROOT / ".gitattributes").read_text(encoding="utf-8").splitlines()
         self.assertIn("*.nix text eol=lf", attributes)

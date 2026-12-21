@@ -67,7 +67,7 @@ def initialize_token_file(path: Path) -> None:
         raise NetguardError("API token file has unexpected ownership or permissions")
 
 
-if __name__ == "__main__":
+def main() -> None:
     if len(sys.argv) != 2:
         raise SystemExit("provide the API token file path")
     try:
@@ -76,3 +76,7 @@ if __name__ == "__main__":
         raise SystemExit(str(exc)) from None
     except OSError:
         raise SystemExit("cannot initialize API token file") from None
+
+
+if __name__ == "__main__":
+    main()
